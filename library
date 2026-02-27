@@ -2,114 +2,139 @@ local DrawningLibrary = {}
 
 local Drawnings = {}
 
-player = game.Players.LocalPlayer
-playerGui = player.PlayerGui
-mouse = player:GetMouse()
+local player = game.Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+local mouse = player:GetMouse()
 
-function DrawningLibrary:new(type, data)
-	if type:lower() == "circle" or type:lower() == "square" then
-		local fill = data.fill or data.Fill or true
-		local color = data.color or data.Color or Color3.fromRGB(255,255,255)
-		local followMouse = data.followMouse or data.FollowMouse or false
-		local Transparency = data.Transparency or data.transparency or 0
-		local Enabled = data.Enabled or data.enabled or true
-		local startX = data.startX or data.StartX or 0
-		local startY = data.startY or data.StartY or 0
-		local radius = data.radius or data.Radius or 200
-		local thickness = data.thickness or data.Thickness or 1
-		
-		local newGui = Instance.new("ScreenGui")
-		newGui.ResetOnSpawn = false
-		newGui.Enabled = Enabled
-		newGui.Parent = playerGui
-		local new = Instance.new("Frame")
-		new.Parent = newGui
-		new.Name = type
-		new.BackgroundColor3 = color
-		new.Size = UDim2.new(0,radius,0,radius)
-		new.Position = UDim2.new(0,startX,0,startY)
-		
-		if type:lower() == "circle" then
-			local corner = Instance.new("UICorner")
-			corner.CornerRadius = UDim.new(0,9999)
-			corner.Parent = new
-		end
-		
-		if fill then
-			new.Transparency = Transparency
-		else
-			new.Transparency = 1
-			local uistroke = Instance.new("UIStroke")
-			uistroke.Thickness = thickness
-			uistroke.Color = color
-			uistroke.Parent = new
-		end
-		if followMouse then
-			local run = game:GetService("RunService")
-			run.RenderStepped:Connect(function()
-				if Drawnings[new] then
-					new.Position = UDim2.new(0, mouse.X, 0, mouse.Y)
-				end
-			end)
-		end
-		Drawnings[new] = true
-		return new
+function DrawningLibrary:new(shapeType, data)
+	shapeType = shapeType:lower()
+	if shapeType ~= "circle" and shapeType ~= "square" then
+		warn("Invalid drawing type:", shapeType)
+		return
 	end
+
+	data = data or {}
+
+	local fill = data.fill or data.Fill or true
+	local color = data.color or data.Color or Color3.fromRGB(255,255,255)
+	local followMouse = data.followMouse or data.FollowMouse or false
+	local transparency = data.Transparency or data.transparency or 0
+	local enabled = data.Enabled or data.enabled or true
+	local startX = data.startX or data.StartX or 0
+	local startY = data.startY or data.StartY or 0
+	local radius = data.radius or data.Radius or 200
+	local thickness = data.thickness or data.Thickness or 1
+
+	-- GUI container
+	local newGui = Instance.new("ScreenGui")
+	newGui.ResetOnSpawn = false
+	newGui.Enabled = enabled
+	newGui.Parent = playerGui
+
+	-- Shape frame
+	local frame = Instance.new("Frame")
+	frame.Parent = newGui
+	frame.Name = shapeType
+	frame.BackgroundColor3 = color
+	frame.Size = UDim2.fromOffset(radius, radius)
+	frame.Position = UDim2.fromOffset(startX, startY)
+
+	-- Circle shape
+	if shapeType == "circle" then
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 9999)
+		corner.Parent = frame
+	end
+
+	-- Fill or stroke
+	if fill then
+		frame.BackgroundTransparency = transparency
+	else
+		frame.BackgroundTransparency = 1
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness = thickness
+		stroke.Color = color
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.Parent = frame
+	end
+
+	-- Follow mouse
+	if followMouse then
+		game:GetService("RunService").RenderStepped:Connect(function()
+			if Drawnings[frame] then
+				frame.Position = UDim2.fromOffset(mouse.X, mouse.Y)
+			end
+		end)
+	end
+
+	Drawnings[frame] = frame
+	return frame
 end
 
 function DrawningLibrary:update(drawning, data)
+	local frame = Drawnings[drawning]
+	if not frame then return end
+
+	data = data or {}
+
 	local fill = data.fill or data.Fill
 	local color = data.color or data.Color
 	local followMouse = data.followMouse or data.FollowMouse
-	local Transparency = data.Transparency or data.transparency
-	local Enabled = data.Enabled or data.enabled
+	local transparency = data.Transparency or data.transparency
+	local enabled = data.Enabled or data.enabled
 	local startX = data.X or data.x
 	local startY = data.Y or data.y
 	local radius = data.radius or data.Radius
 	local thickness = data.thickness or data.Thickness
-	
-	local ui = Drawnings[drawning]
-	if ui then
-		if fill then
-			ui.Transparency = Transparency
-			if ui:FindFirstChild("UIStroke") then
-				ui:FindFirstChild("UIStroke"):Destroy()
-			end
-		else
-			ui.Transparency = 1
-			if not ui:FindFirstChild("UIStroke") then
-				local uistroke = Instance.new("UIStroke")
-				uistroke.Thickness = thickness
-				uistroke.Color = color
-				uistroke.Parent = ui
-			end
-		end
 
-		if color then
-			ui.BackgroundColor3 = color
-		end
-		if Transparency then
-			ui.Transparency = Transparency
-		end
-		if Enabled then
-			ui.Enabled.Parent.Enabled = true
+	-- Fill or stroke update
+	if fill ~= nil then
+		if fill then
+			frame.BackgroundTransparency = transparency or 0
+			if frame:FindFirstChild("UIStroke") then
+				frame.UIStroke:Destroy()
+			end
 		else
-			ui.Enabled.Parent.Enabled = false
+			frame.BackgroundTransparency = 1
+			if not frame:FindFirstChild("UIStroke") then
+				local stroke = Instance.new("UIStroke")
+				stroke.Thickness = thickness or 1
+				stroke.Color = color or frame.BackgroundColor3
+				stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+				stroke.Parent = frame
+			end
 		end
-		if startX and startY then
-			ui.Position = UDim2.new(0,startX,0,startY)
+	end
+
+	if color then
+		frame.BackgroundColor3 = color
+		if frame:FindFirstChild("UIStroke") then
+			frame.UIStroke.Color = color
 		end
-		if radius then
-			ui.Size = UDim2.new(0,radius,0,radius)
-		end
+	end
+
+	if transparency then
+		frame.BackgroundTransparency = transparency
+	end
+
+	if enabled ~= nil then
+		frame.Parent.Enabled = enabled
+	end
+
+	if startX and startY then
+		frame.Position = UDim2.fromOffset(startX, startY)
+	end
+
+	if radius then
+		frame.Size = UDim2.fromOffset(radius, radius)
 	end
 end
 
 function DrawningLibrary:delete(drawning)
-	local ui = Drawnings[drawning]
-	if ui then
-		ui.Parent:Destroy()
-		ui = nil
+	local frame = Drawnings[drawning]
+	if frame then
+		frame.Parent:Destroy()
+		Drawnings[drawning] = nil
 	end
 end
 
